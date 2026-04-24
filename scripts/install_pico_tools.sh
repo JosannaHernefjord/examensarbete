@@ -12,7 +12,7 @@ sudo apt install                        \
          cmake                          \
          picocom                        \
          python3                        \
-         python3-pyserial               \
+         python3-serial                 \
          build-essential                \
          gcc-arm-none-eabi              \
          libnewlib-arm-none-eabi        \
