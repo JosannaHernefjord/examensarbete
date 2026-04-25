@@ -1,0 +1,122 @@
+#include <stdio.h>
+#include "pico/binary_info.h" // IWYU pragma: keep
+#include "pico/stdlib.h" // IWYU pragma: keep
+#include "hardware/spi.h"
+#include "hardware/pwm.h"
+
+#define BUF_LEN 4
+
+#define COMMAND_BYTES 1
+#define PWM_BYTES 2
+
+#define SPI_RX_PIN  16
+#define SPI_TX_PIN  19
+#define SPI_SCK_PIN 18
+#define SPI_CSN_PIN 17
+
+#define POWER_RELAY_PIN 7
+
+#define PWM_PT1000_PIN 20
+
+static void spi_initialize(){
+    // Enable SPI 0 at 1 MHz and connect to GPIOs
+    spi_init(spi_default, 1000 * 1000);
+    spi_set_slave(spi_default, true);
+    gpio_set_function(SPI_RX_PIN, GPIO_FUNC_SPI);
+    gpio_set_function(SPI_SCK_PIN, GPIO_FUNC_SPI);
+    gpio_set_function(SPI_TX_PIN, GPIO_FUNC_SPI);
+    gpio_set_function(SPI_CSN_PIN, GPIO_FUNC_SPI);
+
+    // Make the SPI pins available to picotool
+    bi_decl(bi_4pins_with_func(SPI_RX_PIN, SPI_TX_PIN, SPI_SCK_PIN, SPI_CSN_PIN, GPIO_FUNC_SPI));
+}
+
+static void led_init(){
+    gpio_init(PICO_DEFAULT_LED_PIN);
+    gpio_set_dir(PICO_DEFAULT_LED_PIN, GPIO_OUT);
+}
+
+static void set_led(bool led_on){
+    gpio_put(PICO_DEFAULT_LED_PIN, led_on);
+}
+
+static void power_relay_init(){
+    gpio_init(POWER_RELAY_PIN) ;
+    gpio_set_dir(POWER_RELAY_PIN, GPIO_OUT);
+}
+
+static void set_power_relay(bool power_on){
+    gpio_put(POWER_RELAY_PIN, power_on);
+}
+
+static void pwm_pt1000_init(){
+    gpio_init(PWM_PT1000_PIN);
+    gpio_set_function(PWM_PT1000_PIN, GPIO_FUNC_PWM);
+
+    uint slice_num = pwm_gpio_to_slice_num(PWM_PT1000_PIN);
+    pwm_set_wrap(slice_num, 0xffff);
+}
+
+static void set_pwm_pt1000(uint16_t duty, bool pwm_on){
+    uint slice_num = pwm_gpio_to_slice_num(PWM_PT1000_PIN);
+    pwm_set_chan_level(slice_num, pwm_gpio_to_channel(PWM_PT1000_PIN), 32768);
+    pwm_set_enabled(slice_num, pwm_on);
+}
+
+int main() {
+    // Enable UART so we can print
+    stdio_init_all();
+
+    spi_initialize();
+    led_init();
+    power_relay_init();
+
+    uint8_t out_buf[BUF_LEN];
+    uint8_t in_buf[BUF_LEN];
+
+    // Initialize output buffer
+    out_buf[0] = 0x55;
+
+    printf("Starting main loop\n");
+
+    while (true) {
+        // Write the output buffer to MISO, and at the same time read from MOSI.
+        spi_write_read_blocking(spi_default, out_buf, in_buf, COMMAND_BYTES);
+
+        printf("Received control byte %d\n", in_buf[0]);
+
+        switch (in_buf[0]) {
+            case 1 : {
+                set_led(true);
+                break;
+            }
+            case 2 : {
+                set_led(false);
+                break;
+            }
+            case 3: {
+                set_power_relay(true);
+                break;
+            }
+            case 4: {
+                set_power_relay(false);
+                break;
+            }
+            case 5: {
+                spi_write_read_blocking(spi_default, out_buf, in_buf, PWM_BYTES);
+                uint16_t duty = *((uint16_t*)in_buf);
+                set_pwm_pt1000(duty, true);
+                break;
+            }
+            case 6: {
+                set_pwm_pt1000(0x0fff, false);
+                break;
+            }
+            default : {
+                break;
+            }
+        }
+
+        printf("Reached end of main loop\n");
+    }
+}
