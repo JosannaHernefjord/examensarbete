@@ -9,6 +9,8 @@
 #define COMMAND_BYTES 1
 #define PWM_BYTES 2
 
+#define PWM_COUNTER_WRAP 1000
+
 #define SPI_RX_PIN  16
 #define SPI_TX_PIN  19
 #define SPI_SCK_PIN 18
@@ -16,7 +18,7 @@
 
 #define POWER_RELAY_PIN 7
 
-#define PWM_PT1000_PIN 20
+#define PWM_PT1000_PIN 21
 
 static void spi_initialize(){
     // Enable SPI 0 at 1 MHz and connect to GPIOs
@@ -54,12 +56,15 @@ static void pwm_pt1000_init(){
     gpio_set_function(PWM_PT1000_PIN, GPIO_FUNC_PWM);
 
     uint slice_num = pwm_gpio_to_slice_num(PWM_PT1000_PIN);
-    pwm_set_wrap(slice_num, 0xffff);
+    pwm_set_wrap(slice_num, PWM_COUNTER_WRAP - 1);
 }
 
 static void set_pwm_pt1000(uint16_t duty, bool pwm_on){
     uint slice_num = pwm_gpio_to_slice_num(PWM_PT1000_PIN);
-    pwm_set_chan_level(slice_num, pwm_gpio_to_channel(PWM_PT1000_PIN), 32768);
+    if (duty > PWM_COUNTER_WRAP) {
+        duty = PWM_COUNTER_WRAP;
+    }
+    pwm_set_chan_level(slice_num, pwm_gpio_to_channel(PWM_PT1000_PIN), duty);
     pwm_set_enabled(slice_num, pwm_on);
 }
 
@@ -70,12 +75,15 @@ int main() {
     spi_initialize();
     led_init();
     power_relay_init();
+    pwm_pt1000_init();
 
     uint8_t out_buf[BUF_LEN];
     uint8_t in_buf[BUF_LEN];
 
     // Initialize output buffer
-    out_buf[0] = 0x55;
+    for (int i = 0; i < BUF_LEN; i++) {
+      out_buf[i] = 0x55;
+    }
 
     printf("Starting main loop\n");
 
@@ -104,12 +112,13 @@ int main() {
             }
             case 5: {
                 spi_write_read_blocking(spi_default, out_buf, in_buf, PWM_BYTES);
-                uint16_t duty = *((uint16_t*)in_buf);
+                uint16_t duty = (in_buf[0] << 8) + in_buf[1];
+                printf("Received PWM duty cycle %d\n", duty);
                 set_pwm_pt1000(duty, true);
                 break;
             }
             case 6: {
-                set_pwm_pt1000(0x0fff, false);
+                set_pwm_pt1000(0, false);
                 break;
             }
             default : {
