@@ -11,7 +11,7 @@ spi.mode = 0
 
 
 while True:
-    command = input("Write command 1-6: ")
+    command = input("Write command 1-7: ")
     command = int(command.strip())
     response = spi.xfer2([command])
     print(f"Sent: {command}, Received: {response}")
@@ -22,5 +22,13 @@ while True:
         lsb = duty & 0xff
         spi.xfer2([msb])
         spi.xfer2([lsb])
+
+    if command == 7:
+        pot = input("Select ADC POT (0-3): ")
+        pot = int(pot.strip())
+        value = input("Select ADC value (0-255): ")
+        value = int(value.strip())
+        spi.xfer2([pot])
+        spi.xfer2([value])
 
 

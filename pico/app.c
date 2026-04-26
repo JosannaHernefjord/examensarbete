@@ -3,18 +3,28 @@
 #include "pico/stdlib.h" // IWYU pragma: keep
 #include "hardware/spi.h"
 #include "hardware/pwm.h"
+#include "hardware/i2c.h"
 
 #define BUF_LEN 4
 
 #define COMMAND_BYTES 1
 #define PWM_BYTES 2
+#define POT_BYTES 2
 
 #define PWM_COUNTER_WRAP 1000
+
+#define I2C_BASE_ADDR 0x2c
+#define I2C_PT1000_01 0b00
+#define I2C_PT1000_23 0b01
+#define I2C_ADC 0b10
 
 #define SPI_RX_PIN  16
 #define SPI_TX_PIN  19
 #define SPI_SCK_PIN 18
 #define SPI_CSN_PIN 17
+
+#define I2C_SDA_PIN 4
+#define I2C_SCL_PIN 5
 
 #define POWER_RELAY_PIN 7
 
@@ -31,6 +41,14 @@ static void spi_initialize(){
 
     // Make the SPI pins available to picotool
     bi_decl(bi_4pins_with_func(SPI_RX_PIN, SPI_TX_PIN, SPI_SCK_PIN, SPI_CSN_PIN, GPIO_FUNC_SPI));
+}
+
+static void i2c_initialize(){
+    i2c_init(i2c_default, 400 * 1000);
+    gpio_set_function(I2C_SDA_PIN, GPIO_FUNC_I2C);
+    gpio_set_function(I2C_SCL_PIN, GPIO_FUNC_I2C);
+
+    bi_decl(bi_2pins_with_func(I2C_SDA_PIN, I2C_SCL_PIN, GPIO_FUNC_I2C));
 }
 
 static void led_init(){
@@ -68,6 +86,11 @@ static void set_pwm_pt1000(uint16_t duty, bool pwm_on){
     pwm_set_enabled(slice_num, pwm_on);
 }
 
+static void set_digital_pot(uint8_t device, uint8_t pot, uint8_t value) {
+    uint8_t payload[2] = {pot, value};
+    i2c_write_blocking(i2c_default, I2C_BASE_ADDR | device, payload, 2, true);
+}
+
 int main() {
     // Enable UART so we can print
     stdio_init_all();
@@ -76,6 +99,7 @@ int main() {
     led_init();
     power_relay_init();
     pwm_pt1000_init();
+    i2c_initialize();
 
     uint8_t out_buf[BUF_LEN];
     uint8_t in_buf[BUF_LEN];
@@ -119,6 +143,12 @@ int main() {
             }
             case 6: {
                 set_pwm_pt1000(0, false);
+                break;
+            }
+            case 7: {
+                spi_write_read_blocking(spi_default, out_buf, in_buf, POT_BYTES);
+                set_digital_pot(I2C_ADC, in_buf[0], in_buf[1]);
+                printf("Setting ADC POT %d to value %d\n", in_buf[0], in_buf[1]);
                 break;
             }
             default : {
