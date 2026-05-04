@@ -6,7 +6,7 @@ DEVICE = 0 # CS 0
 spi = spidev.SpiDev()
 spi.open(BUS, DEVICE)
 
-spi.max_speed_hz = 1_000_000
+spi.max_speed_hz = 10_000
 spi.mode = 0
 
 
