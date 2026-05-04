@@ -10,6 +10,7 @@
 #define COMMAND_BYTES 1
 #define PWM_BYTES 2
 #define POT_BYTES 2
+#define RELAY_READ_BYTES 2
 
 #define PWM_COUNTER_WRAP 1000
 
@@ -25,6 +26,9 @@
 
 #define I2C_SDA_PIN 4
 #define I2C_SCL_PIN 5
+
+#define READ_RELAY_PIN(i) (8+i) // GPIO 8-15
+#define READ_RELAY_PINS 8
 
 #define POWER_RELAY_PIN 7
 
@@ -65,6 +69,13 @@ static void power_relay_init(){
     gpio_set_dir(POWER_RELAY_PIN, GPIO_OUT);
 }
 
+static void read_relays_init(){
+    for (int i = 0; i < READ_RELAY_PINS; i++) {
+        gpio_init(READ_RELAY_PIN(i)) ;
+        gpio_set_dir(READ_RELAY_PIN(i), GPIO_IN);
+    }
+}
+
 static void set_power_relay(bool power_on){
     gpio_put(POWER_RELAY_PIN, power_on);
 }
@@ -91,6 +102,14 @@ static void set_digital_pot(uint8_t device, uint8_t pot, uint8_t value) {
     i2c_write_blocking(i2c_default, I2C_BASE_ADDR | device, payload, 2, true);
 }
 
+static uint8_t read_relays(){
+    uint8_t result = 0;
+    for (int i = 0; i < READ_RELAY_PINS; i++) {
+        result = result | (gpio_get(READ_RELAY_PIN(i)) << i);
+    }
+    return result;
+}
+
 int main() {
     // Enable UART so we can print
     stdio_init_all();
@@ -98,6 +117,7 @@ int main() {
     spi_initialize();
     led_init();
     power_relay_init();
+    read_relays_init();
     pwm_pt1000_init();
     i2c_initialize();
 
@@ -149,6 +169,13 @@ int main() {
                 spi_write_read_blocking(spi_default, out_buf, in_buf, POT_BYTES);
                 set_digital_pot(I2C_ADC, in_buf[0], in_buf[1]);
                 printf("Setting ADC POT %d to value %d\n", in_buf[0], in_buf[1]);
+                break;
+            }
+            case 8: {
+                out_buf[0] = read_relays();
+                printf("Sending relay read value %d\n", in_buf[0]);
+                spi_write_read_blocking(spi_default, out_buf, in_buf, RELAY_READ_BYTES);
+                out_buf[0] = 0x55;
                 break;
             }
             default : {

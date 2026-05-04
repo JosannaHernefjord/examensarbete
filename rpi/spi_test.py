@@ -2,6 +2,16 @@ import spidev
 
 BUS = 0 # Bus 0
 DEVICE = 0 # CS 0
+COMMAND_STR = """Type command:
+    1: led on
+    2: led off
+    3: power relay on
+    4: power relay off
+    5: Set PT1000 PWM
+    6: PT1000 PWM off
+    7: Set ADC POT value
+    8: Read relay
+> """
 
 spi = spidev.SpiDev()
 spi.open(BUS, DEVICE)
@@ -11,7 +21,7 @@ spi.mode = 0
 
 
 while True:
-    command = input("Write command 1-7: ")
+    command = input(COMMAND_STR)
     command = int(command.strip())
     response = spi.xfer2([command])
     print(f"Sent: {command}, Received: {response}")
@@ -30,5 +40,10 @@ while True:
         value = int(value.strip())
         spi.xfer2([pot])
         spi.xfer2([value])
+
+    if command == 8:
+        resp = spi.xfer2([0x55])
+        for i in range(8):
+            print(f"Relay {i}: {(resp[0] >> i) & 1}")
 
 
