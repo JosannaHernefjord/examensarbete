@@ -1,6 +1,7 @@
+import time
 import spidev
 
-BUS = 0 # Bus 0
+BUS = 1 # Bus 0
 DEVICE = 0 # CS 0
 COMMAND_STR = """Type command:
     1: led on
@@ -16,7 +17,7 @@ COMMAND_STR = """Type command:
 spi = spidev.SpiDev()
 spi.open(BUS, DEVICE)
 
-spi.max_speed_hz = 10_000
+spi.max_speed_hz = 1000
 spi.mode = 0
 
 
@@ -24,7 +25,9 @@ while True:
     command = input(COMMAND_STR)
     command = int(command.strip())
     response = spi.xfer2([command])
+    time.sleep(0.01)
     print(f"Sent: {command}, Received: {response}")
+
     if command == 5:
         duty = input("Write duty cycle 0-1000: ")
         duty = int(duty.strip())
@@ -42,8 +45,8 @@ while True:
         spi.xfer2([value])
 
     if command == 8:
-        resp = spi.xfer2([0x55])
+        response = spi.xfer2([0x55])
         for i in range(8):
-            print(f"Relay {i}: {(resp[0] >> i) & 1}")
+            print(f"Relay {i}: {(response[0] >> i) & 1}")
 
 

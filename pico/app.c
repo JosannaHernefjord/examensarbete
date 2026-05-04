@@ -1,3 +1,4 @@
+#include <hardware/gpio.h>
 #include <stdio.h>
 #include "pico/binary_info.h" // IWYU pragma: keep
 #include "pico/stdlib.h" // IWYU pragma: keep
@@ -10,7 +11,7 @@
 #define COMMAND_BYTES 1
 #define PWM_BYTES 2
 #define POT_BYTES 2
-#define RELAY_READ_BYTES 2
+#define RELAY_READ_BYTES 1
 
 #define PWM_COUNTER_WRAP 1000
 
@@ -36,7 +37,7 @@
 
 static void spi_initialize(){
     // Enable SPI 0 at 1 MHz and connect to GPIOs
-    spi_init(spi_default, 10 * 1000);
+    spi_init(spi_default, 1000);
     spi_set_slave(spi_default, true);
     gpio_set_function(SPI_RX_PIN, GPIO_FUNC_SPI);
     gpio_set_function(SPI_SCK_PIN, GPIO_FUNC_SPI);
@@ -73,6 +74,8 @@ static void read_relays_init(){
     for (int i = 0; i < READ_RELAY_PINS; i++) {
         gpio_init(READ_RELAY_PIN(i)) ;
         gpio_set_dir(READ_RELAY_PIN(i), GPIO_IN);
+        gpio_set_input_enabled(READ_RELAY_PIN(i), false);
+        gpio_pull_down(READ_RELAY_PIN(i));
     }
 }
 
@@ -105,7 +108,9 @@ static void set_digital_pot(uint8_t device, uint8_t pot, uint8_t value) {
 static uint8_t read_relays(){
     uint8_t result = 0;
     for (int i = 0; i < READ_RELAY_PINS; i++) {
+        gpio_set_input_enabled(READ_RELAY_PIN(i), true);
         result = result | (gpio_get(READ_RELAY_PIN(i)) << i);
+        gpio_set_input_enabled(READ_RELAY_PIN(i), false);
     }
     return result;
 }
@@ -173,7 +178,7 @@ int main() {
             }
             case 8: {
                 out_buf[0] = read_relays();
-                printf("Sending relay read value %d\n", in_buf[0]);
+                printf("Sending relay read value %d\n", out_buf[0]);
                 spi_write_read_blocking(spi_default, out_buf, in_buf, RELAY_READ_BYTES);
                 out_buf[0] = 0x55;
                 break;
