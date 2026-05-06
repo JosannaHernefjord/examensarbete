@@ -11,6 +11,7 @@
 #define COMMAND_BYTES 1
 #define PWM_BYTES 2
 #define POT_BYTES 2
+#define PT1000_BYTES 3
 #define RELAY_READ_BYTES 1
 
 #define PWM_COUNTER_WRAP 1000
@@ -143,40 +144,69 @@ int main() {
         printf("Received control byte %d\n", in_buf[0]);
 
         switch (in_buf[0]) {
-            case 1 : {
+            case 1 : { //led on
                 set_led(true);
                 break;
             }
-            case 2 : {
+            case 2 : { //led off
                 set_led(false);
                 break;
             }
-            case 3: {
+            case 3: { //power relay on
                 set_power_relay(true);
                 break;
             }
-            case 4: {
+            case 4: { //power relay off
                 set_power_relay(false);
                 break;
             }
-            case 5: {
+            case 5: { //set pt1000_pwm
                 spi_write_read_blocking(spi_default, out_buf, in_buf, PWM_BYTES);
                 uint16_t duty = (in_buf[0] << 8) + in_buf[1];
                 printf("Received PWM duty cycle %d\n", duty);
                 set_pwm_pt1000(duty, true);
                 break;
             }
-            case 6: {
+            case 6: { //disable pt1000_pwm
                 set_pwm_pt1000(0, false);
                 break;
             }
-            case 7: {
+            case 7: { //set pt1000_pot
+                spi_write_read_blocking(spi_default, out_buf, in_buf, PT1000_BYTES);
+                switch (in_buf[0]) {
+                    case 0: {
+                        set_digital_pot(I2C_PT1000_01, 0, in_buf[1]);
+                        set_digital_pot(I2C_PT1000_01, 1, in_buf[2]);
+                        break;
+                    }
+                    case 1: {
+                        set_digital_pot(I2C_PT1000_01, 2, in_buf[1]);
+                        set_digital_pot(I2C_PT1000_01, 3, in_buf[2]);
+                        break;
+                    }
+                    case 2: {
+                        set_digital_pot(I2C_PT1000_23, 0, in_buf[1]);
+                        set_digital_pot(I2C_PT1000_23, 1, in_buf[2]);
+                        break;
+                    }
+                    case 3: {
+                        set_digital_pot(I2C_PT1000_23, 2, in_buf[1]);
+                        set_digital_pot(I2C_PT1000_23, 3, in_buf[2]);
+                        break;
+                    }
+                }
+                printf("Setting PT1000 PORT %d to value %d\n", in_buf[0], in_buf[1] + in_buf[2]);
+                break;
+            }
+            case 8: { //disable pt1000_pot
+            }
+            case 9: { //set ADC
                 spi_write_read_blocking(spi_default, out_buf, in_buf, POT_BYTES);
                 set_digital_pot(I2C_ADC, in_buf[0], in_buf[1]);
                 printf("Setting ADC POT %d to value %d\n", in_buf[0], in_buf[1]);
                 break;
             }
-            case 8: {
+            case 10: { //read relays
                 out_buf[0] = read_relays();
                 printf("Sending relay read value %d\n", out_buf[0]);
                 spi_write_read_blocking(spi_default, out_buf, in_buf, RELAY_READ_BYTES);

@@ -27,17 +27,29 @@ class dut:
     def __del__(self):
         self.modbus.close()
 
-    def read_pt1000(self, address: int):
+    def read_pt1000(self, address: int) -> float:
         result = self.modbus.read_holding_registers(
             address=address, count=1, slave=self.slave
         )
         if result.isError():
-            print("Modbus error:", result)
+            print("Modbus error: ", result)
             self.modbus_access_errors += 1
             return -1000
         else:
             value = result.registers[0]
             return _signed16ToInt(value) / 100
+
+    def read_adc(self, address: int) -> float:
+        result = self.modbus.read_holding_registers(
+            address=address, count=1, slave=self.slave
+        )
+        if result.isError():
+            print("Modbus error: ", result)
+            self.modbus_access_errors += 1
+            return -1000
+        else:
+            value = result.registers[0]
+            return _signed16ToInt(value)
 
 
 class pico:
@@ -48,8 +60,10 @@ class pico:
         "power_relay_off": 4,
         "set_pt1000_pwm": 5,
         "disable_pt1000_pwm": 6,
-        "set_adc_pot": 7,
-        "read_relays": 8,
+        "set_pt1000_pot": 7,
+        "disable_pt1000_pot": 8,
+        "set_adc_pot": 9,
+        "read_relays": 10,
     }
     _duty_cycle_max_value = 1000
 
@@ -72,22 +86,40 @@ class pico:
             )
         value = int(255 * fraction_of_fullscale)
         self._send_command("set_adc_pot")
-        self._send_digital_pot_value(adc_port, value)
+        self._send_adc_value(adc_port, value)
 
     def set_pt1000_pwm(self, duty: float) -> None:
         if duty > 1 or duty < 0:
-            raise RuntimeError(
-                f"duty must be in range [0 - 1], but {duty} was provided"
-            )
+            raise RuntimeError(f"duty must be in range [0 - 1], but {duty} was provided")
         value = int(self._duty_cycle_max_value * duty)
         self._send_command("set_pt1000_pwm")
         self._send_pt1000_pwm_value(value)
+
+    def set_dut_power(self, enable: bool) -> None:
+        if enable:
+            self._send_command("power_relay_on")
+        else:
+            self._send_command("power_relay_off")
+
+    def set_pt1000_port(self, port: int, resistance: int) -> None:
+        if resistance < 0 or resistance > 2000:
+            raise RuntimeError(f"resistance must be in range [0 - 2000], but {resistance} was provided")
+        if port > 3 or port < 0:
+            raise RuntimeError(f"pt1000 port must be in range [0-3], but {port} was provided")
+        value = int((resistance / 2000) * (255 * 2))
+        self._send_pt1000_value(port, value)
 
     # Private methods
     def _send_command(self, command: str) -> None:
         self.spi.xfer2([self._command_map[command]])
 
-    def _send_digital_pot_value(self, pot_num: int, value: int):
+    def _send_pt1000_value(self, port: int, value: int):
+        self._send_command("set_pt1000_pot")
+        self.spi.xfer2([port & 0xFF])
+        self.spi.xfer2([max(value, 255) & 0xFF])
+        self.spi.xfer2([(value - 255) & 0xFF])
+
+    def _send_adc_value(self, pot_num: int, value: int):
         self.spi.xfer2([pot_num & 0xFF])
         self.spi.xfer2([value & 0xFF])
 
