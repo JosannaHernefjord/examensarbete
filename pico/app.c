@@ -7,8 +7,9 @@
 #include <stdio.h>
 
 #define BUF_LEN 4
+#define PREAMBLE 0xc7
 
-#define COMMAND_BYTES 1
+#define COMMAND_BYTES 2
 #define PWM_BYTES 2
 #define POT_BYTES 2
 #define PT1000_BYTES 3
@@ -141,9 +142,14 @@ int main() {
         // Write the output buffer to MISO, and at the same time read from MOSI.
         spi_write_read_blocking(spi_default, out_buf, in_buf, COMMAND_BYTES);
 
-        printf("Received control byte %d\n", in_buf[0]);
+        if (in_buf[0] != PREAMBLE) {
+            printf("[ERROR] Bad command preamble: %d\n, expected %d", in_buf[0], PREAMBLE);
+            continue;
+        }
 
-        switch (in_buf[0]) {
+        printf("Received control byte %d\n", in_buf[1]);
+
+        switch (in_buf[1]) {
             case 1: { // led on
                 set_led(true);
                 break;
@@ -199,6 +205,7 @@ int main() {
                 break;
             }
             case 8: { // disable pt1000_pot
+                break;
             }
             case 9: { // set ADC
                 spi_write_read_blocking(spi_default, out_buf, in_buf, POT_BYTES);
