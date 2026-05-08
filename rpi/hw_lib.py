@@ -111,13 +111,22 @@ class pico:
 
     # Private methods
     def _send_command(self, command: str) -> None:
+        self.spi.xfer2([0xc7]) # Preamble
         self.spi.xfer2([self._command_map[command]])
 
     def _send_pt1000_value(self, port: int, value: int):
         self._send_command("set_pt1000_pot")
         self.spi.xfer2([port & 0xFF])
-        self.spi.xfer2([max(value, 255) & 0xFF])
-        self.spi.xfer2([max((value - 255), 0) & 0xFF])
+        msb = 0
+        lsb = 0
+        if value > 255:
+            msb = value - 255
+            lsb = 255
+        else:
+            msb = 0
+            lsb = value
+        self.spi.xfer2([lsb & 0xFF])
+        self.spi.xfer2([msb & 0xFF])
 
     def _send_adc_value(self, pot_num: int, value: int):
         self.spi.xfer2([pot_num & 0xFF])
