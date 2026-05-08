@@ -8,7 +8,10 @@ pico/                       (all files reated to pico)
 |- CMakeLists.txt           (pico cmake file)
 |- app.c                    (main pico program)
 rpi/                        (all python scripts for rpi)
-|- ...
+|- hw_lib.py                (abstraction layer for interacting with HW)
+|- spi_cli.py               (Utility script to debug HW manually)
+|- tests/                   (all tests for the DUT)
+   |- ...
 scripts/                    (useful scripts)
 |- install_pico_tools.sh    (install the necessary build tools for pico and clone useful repos)
 ```
