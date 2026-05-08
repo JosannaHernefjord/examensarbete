@@ -1,3 +1,4 @@
+import time
 import spidev
 from pymodbus.client import ModbusSerialClient
 
@@ -21,11 +22,17 @@ class dut:
             timeout=1,
         )
         self.modbus_access_errors = 0
+
+    def __del__(self):
+        self.disconnect()
+
+    def connect(self) -> None:
         if not self.modbus.connect():
             raise RuntimeError("Unable to connect to Modbus device")
 
-    def __del__(self):
-        self.modbus.close()
+    def disconnect(self):
+        if self.modbus.is_socket_open():
+            self.modbus.close()
 
     def read_pt1000(self, address: int) -> float:
         result = self.modbus.read_holding_registers(
@@ -49,7 +56,7 @@ class dut:
             return -1000
         else:
             value = result.registers[0]
-            return _signed16ToInt(value)
+            return _signed16ToInt(value) / 1000
 
 
 class pico:
@@ -108,6 +115,12 @@ class pico:
             raise RuntimeError(f"pt1000 port must be in range [0-3], but {port} was provided")
         value = int((resistance / 2000) * (255 * 2))
         self._send_pt1000_value(port, value)
+
+    def get_relay_status(self, relay_number: int) -> bool:
+        self._send_command("read_relays")
+        time.sleep(0.01)
+        response = self.spi.xfer2([0x55])
+        return (response[0] >> relay_number) & 1
 
     # Private methods
     def _send_command(self, command: str) -> None:
