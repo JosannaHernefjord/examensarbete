@@ -117,7 +117,7 @@ class pico:
         self._send_command("set_pt1000_pot")
         self.spi.xfer2([port & 0xFF])
         self.spi.xfer2([max(value, 255) & 0xFF])
-        self.spi.xfer2([(value - 255) & 0xFF])
+        self.spi.xfer2([max((value - 255), 0) & 0xFF])
 
     def _send_adc_value(self, pot_num: int, value: int):
         self.spi.xfer2([pot_num & 0xFF])
